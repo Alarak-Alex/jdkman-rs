@@ -33,7 +33,7 @@ pub fn cmd_list() -> Result<()> {
             if !full.is_empty() && !full.contains("LTS") { full = format!("{full}-LTS"); }
         }
         let is_default = def.map(|d| d == j.id).unwrap_or(false);
-        let is_current = curr.as_ref().map(|p| fs::canonicalize(p).ok()).flatten()
+        let is_current = curr.as_ref().and_then(|p| fs::canonicalize(p).ok())
             .map(|p| p == fs::canonicalize(&j.root).unwrap_or(j.root.clone()))
             .unwrap_or(false);
         println!("{:<36}  {:<8} {:<6} {:<14} {:<12} {:<7} {:<7}",
@@ -63,7 +63,7 @@ pub fn cmd_add_with(name: &str, path: &Path, replace: bool) -> Result<()> {
     db::migrate_from_json_if_empty(&conn)?;
     let existing_id = db::find_by_name(&conn, name)?.map(|x| x.id);
     let meta = JdkMeta {
-        id: existing_id.unwrap_or_else(|| Uuid::new_v4()),
+        id: existing_id.unwrap_or_else(Uuid::new_v4),
         name: name.to_string(),
         root: canon.clone(),
         version: version0.clone(),
@@ -115,7 +115,7 @@ pub fn cmd_add_auto(name: Option<&str>, path: &Path, replace: bool) -> Result<()
     let (version0, build0, full0, vendor0) = parse_release(&canon).unwrap_or((None, None, None, None));
     let existing_id = db::find_by_name(&conn, &name_final)?.map(|x| x.id);
     let meta = JdkMeta {
-        id: existing_id.unwrap_or_else(|| Uuid::new_v4()),
+        id: existing_id.unwrap_or_else(Uuid::new_v4),
         name: name_final.clone(),
         root: canon.clone(),
         version: version0.clone(),
@@ -185,16 +185,14 @@ pub fn cmd_default(target: &str) -> Result<()> {
     let conn = db::open_db()?;
     db::migrate_from_json_if_empty(&conn)?;
     let mut found: Option<Uuid> = None;
-    if let Ok(id) = Uuid::parse_str(target) {
-        if db::find_by_id(&conn, id)?.is_some() {
+    if let Ok(id) = Uuid::parse_str(target)
+        && db::find_by_id(&conn, id)?.is_some() {
             found = Some(id);
         }
-    }
-    if found.is_none() {
-        if let Some(x) = db::find_by_name(&conn, target)? {
+    if found.is_none()
+        && let Some(x) = db::find_by_name(&conn, target)? {
             found = Some(x.id);
         }
-    }
     if let Some(id) = found {
         db::set_default(&conn, id)?;
         println!("已设置默认: {}", id.hyphenated());

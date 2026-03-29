@@ -8,16 +8,14 @@ pub fn normalize_jdk_root(input: &Path) -> Result<PathBuf> {
     if !input.exists() {
         bail!("路径不存在: {}", input.display());
     }
-    if input.is_file() {
-        if input.file_name().and_then(|s| s.to_str()) == Some(java_name) {
-            if let Some(bin_dir) = input.parent() {
-                if let Some(root) = bin_dir.parent() {
+    if input.is_file()
+        && input.file_name().and_then(|s| s.to_str()) == Some(java_name) {
+            if let Some(bin_dir) = input.parent()
+                && let Some(root) = bin_dir.parent() {
                     return Ok(root.to_path_buf());
                 }
-            }
             bail!("无法解析 Java 可执行路径的上级目录: {}", input.display());
         }
-    }
     let java_bin = input.join("bin").join(java_name);
     if java_bin.exists() {
         return Ok(input.to_path_buf());
